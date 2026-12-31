@@ -72,11 +72,12 @@ function App() {
 
     // Add student
     
+
 const addStudent = async (e) => {
     e.preventDefault();
 
     try {
-        const response = await axios.post(
+        await axios.post(
             `${API}/students`,
             {
                 name: name.trim(),
@@ -92,23 +93,19 @@ const addStudent = async (e) => {
         setName("");
         setCourse("");
 
-        alert("Student added successfully!");
-
         await fetchStudents();
 
     } catch (error) {
         if (error.response?.status === 409) {
-            alert("Duplicate Record!\nThis student already exists.");
+            alert("DUPLICATE RECORD!\nThis student already exists.");
         } else {
             alert(
                 error.response?.data?.message ||
-                "Unable to add student"
+                "Unable to add student."
             );
         }
     }
 };
-
-
     // Delete student
     const deleteStudent = async (id) => {
         try {
