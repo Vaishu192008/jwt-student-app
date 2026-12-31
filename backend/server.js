@@ -150,6 +150,9 @@ app.delete("/api/students/:id", verifyToken, (req, res) => {
 const PORT = process.env.PORT || 5000;
  
 initializeUser().then(() => {
+    app.get("/", (req, res) => {
+        res.send("Server is running");  
+    });
     app.listen(PORT, () => {
         console.log(`Server running on port ${PORT}`);
     });
