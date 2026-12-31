@@ -1,9 +1,38 @@
-
 import React, { useEffect, useState } from "react";
 import axios from "axios";
 import "./App.css";
 
 const API = "https://jwt-student-app-72h0.onrender.com/api";
+
+// REUSABLE POPUP
+function Popup({ popup, closePopup }) {
+    if (!popup.show) return null;
+
+    return (
+        <div className="popup-overlay" onClick={closePopup}>
+            <div className="custom-popup" onClick={(e) => e.stopPropagation()}>
+                <button className="popup-close" onClick={closePopup}>
+                    ×
+                </button>
+
+                <div className={`popup-icon ${popup.type}`}>
+                    {popup.type === "success" ? "✓" : "!"}
+                </div>
+
+                <p className="popup-eyebrow">
+                    {popup.type === "success" ? "SUCCESS" : "PLEASE NOTE"}
+                </p>
+
+                <h2>{popup.title}</h2>
+                <p className="popup-description">{popup.text}</p>
+
+                <button className="popup-confirm" onClick={closePopup}>
+                    Got it
+                </button>
+            </div>
+        </div>
+    );
+}
 
 function App() {
     const [token, setToken] = useState(
@@ -35,14 +64,8 @@ function App() {
         }
     };
 
-    // POPUP
     const showPopup = (title, text, type = "error") => {
-        setPopup({
-            show: true,
-            title,
-            text,
-            type
-        });
+        setPopup({ show: true, title, text, type });
     };
 
     const closePopup = () => {
@@ -52,6 +75,22 @@ function App() {
             text: "",
             type: "error"
         });
+    };
+
+    // LOGOUT
+    const logout = () => {
+        localStorage.removeItem("token");
+
+        setToken("");
+        setUsername("");
+        setPassword("");
+        setStudents([]);
+        setSearch("");
+        setActivePage("dashboard");
+        setName("");
+        setCourse("");
+        setEditingId(null);
+        closePopup();
     };
 
     // FETCH STUDENTS
@@ -66,7 +105,13 @@ function App() {
                 authHeaders
             );
 
-            setStudents(response.data);
+            const studentData = Array.isArray(response.data)
+                ? response.data
+                : response.data?.students;
+
+            setStudents(
+                Array.isArray(studentData) ? studentData : []
+            );
         } catch (error) {
             console.error("Fetch students error:", error);
 
@@ -86,11 +131,12 @@ function App() {
         }
     };
 
-    // LOAD STUDENTS AFTER LOGIN
     useEffect(() => {
         if (token) {
             fetchStudents();
         }
+        // Fetch when the login token changes.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [token]);
 
     // LOGIN
@@ -104,6 +150,10 @@ function App() {
             });
 
             const receivedToken = response.data.token;
+
+            if (!receivedToken) {
+                throw new Error("No authentication token received.");
+            }
 
             localStorage.setItem("token", receivedToken);
             setToken(receivedToken);
@@ -200,8 +250,8 @@ function App() {
     // EDIT STUDENT
     const editStudent = (student) => {
         setEditingId(student.id);
-        setName(student.name);
-        setCourse(student.course);
+        setName(student.name || "");
+        setCourse(student.course || "");
         setActivePage("students");
 
         window.scrollTo({
@@ -224,11 +274,11 @@ function App() {
                 authHeaders
             );
 
-            await fetchStudents();
-
             if (editingId === id) {
                 resetForm();
             }
+
+            await fetchStudents();
 
             showPopup(
                 "Student Deleted",
@@ -253,28 +303,13 @@ function App() {
         }
     };
 
-    // LOGOUT
-    const logout = () => {
-        localStorage.removeItem("token");
-
-        setToken("");
-        setUsername("");
-        setPassword("");
-        setStudents([]);
-        setSearch("");
-        setActivePage("dashboard");
-
-        resetForm();
-        closePopup();
-    };
-
     // FILTER STUDENTS
     const filteredStudents = students.filter((student) => {
         const query = search.toLowerCase();
 
         return (
-            student.name.toLowerCase().includes(query) ||
-            student.course.toLowerCase().includes(query)
+            (student.name || "").toLowerCase().includes(query) ||
+            (student.course || "").toLowerCase().includes(query)
         );
     });
 
@@ -282,53 +317,11 @@ function App() {
     const totalStudents = students.length;
 
     const totalCourses = new Set(
-        students.map((student) => student.course)
+        students.map((student) => student.course).filter(Boolean)
     ).size;
 
     const firstLetter = (value) =>
         value?.charAt(0)?.toUpperCase() || "?";
-
-    // REUSABLE POPUP
-    const Popup = () => (
-        popup.show && (
-            <div className="popup-overlay" onClick={closePopup}>
-                <div
-                    className="custom-popup"
-                    onClick={(e) => e.stopPropagation()}
-                >
-                    <button
-                        className="popup-close"
-                        onClick={closePopup}
-                    >
-                        ×
-                    </button>
-
-                    <div className={`popup-icon ${popup.type}`}>
-                        {popup.type === "success" ? "✓" : "!"}
-                    </div>
-
-                    <p className="popup-eyebrow">
-                        {popup.type === "success"
-                            ? "ALL DONE"
-                            : "ATTENTION"}
-                    </p>
-
-                    <h2>{popup.title}</h2>
-
-                    <p className="popup-description">
-                        {popup.text}
-                    </p>
-
-                    <button
-                        className="popup-confirm"
-                        onClick={closePopup}
-                    >
-                        Got it
-                    </button>
-                </div>
-            </div>
-        )
-    );
 
     // LOGIN PAGE
     if (!token) {
@@ -337,53 +330,79 @@ function App() {
                 <div className="login-decoration decoration-one"></div>
                 <div className="login-decoration decoration-two"></div>
 
-                <div className="login-card">
-                    <div className="login-brand">
-                        <div className="brand-icon">✦</div>
-                        <span>STUDLY</span>
-                    </div>
+                <div className="login-wrapper">
+                    <div className="login-card">
+                        <div className="login-brand">
+                            <div className="brand-icon">S</div>
+                            <span>Student Portal</span>
+                        </div>
 
-                    <div className="login-heading">
-                        <p className="eyebrow">WELCOME BACK</p>
-                        <h1>Your classroom,<br />beautifully organized.</h1>
-                        <p className="login-description">
-                            Sign in to manage your student records.
+                        <div className="login-heading">
+                            <p className="eyebrow">WELCOME BACK</p>
+                            <h1>Sign in to your account</h1>
+                            <p className="login-description">
+                                Manage your student records, all in one place.
+                            </p>
+                        </div>
+
+                        <form onSubmit={login} className="login-form">
+                            <div className="form-field">
+                                <label>Username</label>
+                                <input
+                                    type="text"
+                                    placeholder="Enter your username"
+                                    value={username}
+                                    onChange={(e) => setUsername(e.target.value)}
+                                    required
+                                />
+                            </div>
+
+                            <div className="form-field">
+                                <label>Password</label>
+                                <input
+                                    type="password"
+                                    placeholder="Enter your password"
+                                    value={password}
+                                    onChange={(e) => setPassword(e.target.value)}
+                                    required
+                                />
+                            </div>
+
+                            <button
+                                type="submit"
+                                className="primary-button login-button"
+                            >
+                                Sign In <span>→</span>
+                            </button>
+                        </form>
+
+                        <p className="login-footer">
+                            STUDENT MANAGEMENT PORTAL
                         </p>
                     </div>
 
-                    <form onSubmit={login} className="login-form">
-                        <label>Username</label>
-                        <input
-                            type="text"
-                            placeholder="Enter your username"
-                            value={username}
-                            onChange={(e) => setUsername(e.target.value)}
-                            required
+                    {/* DEVELOPER PROFILE */}
+                    <div className="developer-credit">
+                        <img
+                            className="developer-avatar"
+                            src="/developer.webp"
+                            alt="Vaishnavi"
                         />
 
-                        <label>Password</label>
-                        <input
-                            type="password"
-                            placeholder="Enter your password"
-                            value={password}
-                            onChange={(e) => setPassword(e.target.value)}
-                            required
-                        />
+                        <p className="developer-eyebrow">
+                            DESIGNED & DEVELOPED BY
+                        </p>
 
-                        <button
-                            type="submit"
-                            className="primary-button login-button"
-                        >
-                            Sign In <span>→</span>
-                        </button>
-                    </form>
+                        <h3>Vaishnavi</h3>
 
-                    <p className="login-footer">
-                        STUDLY <span>•</span> STUDENT MANAGEMENT
-                    </p>
+                        <p className="developer-description">
+                            Designed and developed with a passion for
+                            building elegant, functional applications.
+                        </p>
+                    </div>
                 </div>
 
-                <Popup />
+                <Popup popup={popup} closePopup={closePopup} />
             </div>
         );
     }
@@ -395,15 +414,15 @@ function App() {
             {/* SIDEBAR */}
             <aside className="sidebar">
                 <div className="sidebar-brand">
-                    <div className="brand-icon">✦</div>
+                    <div className="brand-icon">S</div>
                     <div>
-                        <h2>STUDLY</h2>
-                        <span>STUDENT PORTAL</span>
+                        <h2>Student Portal</h2>
+                        <span>MANAGEMENT SYSTEM</span>
                     </div>
                 </div>
 
                 <div className="sidebar-section">
-                    <p className="sidebar-label">MENU</p>
+                    <p className="sidebar-label">WORKSPACE</p>
 
                     <button
                         className={`nav-item ${activePage === "dashboard" ? "active" : ""}`}
@@ -443,7 +462,6 @@ function App() {
 
             {/* MAIN CONTENT */}
             <main className="main-content">
-
                 <header className="topbar">
                     <div>
                         <p className="topbar-label">STUDENT MANAGEMENT</p>
@@ -465,18 +483,15 @@ function App() {
                 {/* DASHBOARD */}
                 {activePage === "dashboard" && (
                     <section className="page-content">
-
                         <div className="welcome-banner">
                             <div>
-                                <p className="eyebrow">YOUR OVERVIEW</p>
-                                <h1>Welcome back, Admin <span>✦</span></h1>
+                                <p className="eyebrow">OVERVIEW</p>
+                                <h1>Welcome back, Admin!</h1>
                                 <p>
-                                    Here's a little overview of your student
-                                    management portal.
+                                    Here's what's happening in your student portal.
                                 </p>
                             </div>
-
-                            <div className="banner-decoration">✧</div>
+                            <div className="banner-decoration">✦</div>
                         </div>
 
                         <div className="stats-grid">
@@ -492,7 +507,7 @@ function App() {
                             <div className="stat-card">
                                 <div className="stat-top">
                                     <span>Available Courses</span>
-                                    <div className="stat-icon gold">▤</div>
+                                    <div className="stat-icon blue">▤</div>
                                 </div>
                                 <h2>{totalCourses}</h2>
                                 <p>Unique courses represented</p>
@@ -504,15 +519,15 @@ function App() {
                                     <div className="stat-icon green">✓</div>
                                 </div>
                                 <h2 className="online-text">Online</h2>
-                                <p>Your management portal is active</p>
+                                <p>Your portal is active</p>
                             </div>
                         </div>
 
                         <div className="dashboard-section">
                             <div className="section-heading">
                                 <div>
-                                    <p className="eyebrow">RECENT RECORDS</p>
-                                    <h2>Student Directory</h2>
+                                    <p className="eyebrow">YOUR RECORDS</p>
+                                    <h2>Recent Students</h2>
                                 </div>
 
                                 <button
@@ -524,7 +539,12 @@ function App() {
                             </div>
 
                             <div className="table-card">
-                                {students.length === 0 ? (
+                                {loading ? (
+                                    <div className="empty-state">
+                                        <div className="loading-spinner"></div>
+                                        <p>Loading student records...</p>
+                                    </div>
+                                ) : students.length === 0 ? (
                                     <div className="empty-state">
                                         <div className="empty-icon">♙</div>
                                         <h3>No students yet</h3>
@@ -546,7 +566,6 @@ function App() {
                                                     <th>RECORD ID</th>
                                                 </tr>
                                             </thead>
-
                                             <tbody>
                                                 {students.slice(0, 5).map((student) => (
                                                     <tr key={student.id}>
@@ -572,14 +591,12 @@ function App() {
                                 )}
                             </div>
                         </div>
-
                     </section>
                 )}
 
                 {/* STUDENTS PAGE */}
                 {activePage === "students" && (
                     <section className="page-content">
-
                         <div className="page-intro">
                             <div>
                                 <p className="eyebrow">RECORD MANAGEMENT</p>
@@ -593,7 +610,7 @@ function App() {
                         {/* ADD / EDIT FORM */}
                         <div className="form-card">
                             <div className="form-card-heading">
-                                <div className="form-heading-icon">✦</div>
+                                <div className="form-heading-icon">+</div>
                                 <div>
                                     <h2>
                                         {editingId !== null
@@ -602,7 +619,7 @@ function App() {
                                     </h2>
                                     <p>
                                         {editingId !== null
-                                            ? "Update the student's information below."
+                                            ? "Update the student's information."
                                             : "Enter the details to register a new student."}
                                     </p>
                                 </div>
@@ -632,10 +649,7 @@ function App() {
                                 </div>
 
                                 <div className="form-actions">
-                                    <button
-                                        type="submit"
-                                        className="primary-button"
-                                    >
+                                    <button type="submit" className="primary-button">
                                         {editingId !== null
                                             ? "Save Changes"
                                             : "Add Student"}
@@ -756,21 +770,18 @@ function App() {
                                 </div>
                             )}
                         </div>
-
                     </section>
                 )}
 
                 <footer className="app-footer">
-                    <span>STUDLY</span> · STUDENT MANAGEMENT PORTAL
+                    <span>Student Portal</span>
                     <span className="footer-right">
-                        Made for better organization ✦
+                        Student Management System
                     </span>
                 </footer>
             </main>
 
-            {/* DASHBOARD POPUP */}
-            <Popup />
-
+            <Popup popup={popup} closePopup={closePopup} />
         </div>
     );
 }
