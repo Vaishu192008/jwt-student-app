@@ -18,9 +18,37 @@ function App() {
     const [message, setMessage] = useState("");
     const [messageType, setMessageType] = useState("");
 
+    // Custom popup state
+    const [popup, setPopup] = useState({
+        show: false,
+        title: "",
+        text: "",
+        type: "error"
+    });
+
     const showMessage = (text, type = "success") => {
         setMessage(text);
         setMessageType(type);
+    };
+
+    // Show custom popup
+    const showPopup = (title, text, type = "error") => {
+        setPopup({
+            show: true,
+            title,
+            text,
+            type
+        });
+    };
+
+    // Close popup
+    const closePopup = () => {
+        setPopup({
+            show: false,
+            title: "",
+            text: "",
+            type: "error"
+        });
     };
 
     // Login
@@ -40,6 +68,7 @@ function App() {
 
             showMessage("Login successful!");
             await fetchStudents(receivedToken);
+
         } catch (error) {
             showMessage(
                 error.response?.data?.message || "Login failed",
@@ -61,6 +90,7 @@ function App() {
             );
 
             setStudents(response.data.students);
+
         } catch (error) {
             showMessage(
                 error.response?.data?.message ||
@@ -108,8 +138,13 @@ function App() {
                     }
                 );
 
-                alert("Student updated successfully!");
                 setEditingId(null);
+
+                showPopup(
+                    "Student Updated!",
+                    "The student details have been updated successfully.",
+                    "success"
+                );
 
             } else {
                 await axios.post(
@@ -133,11 +168,17 @@ function App() {
 
         } catch (error) {
             if (error.response?.status === 409) {
-                alert("Duplicate record! Student already exists.");
+                showPopup(
+                    "Duplicate Student!",
+                    "This student already exists. Please check the details and try again.",
+                    "error"
+                );
             } else {
-                alert(
+                showPopup(
+                    "Something Went Wrong!",
                     error.response?.data?.message ||
-                    "Unable to save student."
+                    "Unable to save student. Please try again.",
+                    "error"
                 );
             }
         }
@@ -174,11 +215,43 @@ function App() {
         setName("");
         setCourse("");
         setEditingId(null);
+        closePopup();
         showMessage("Logged out successfully", "success");
     };
 
     return (
         <div className="container">
+
+            {/* Custom Popup */}
+            {popup.show && (
+                <div className="popup-overlay">
+                    <div className="custom-popup">
+
+                        <button
+                            className="popup-close"
+                            onClick={closePopup}
+                        >
+                            ×
+                        </button>
+
+                        <div className={`popup-icon ${popup.type}`}>
+                            {popup.type === "error" ? "!" : "✓"}
+                        </div>
+
+                        <h2>{popup.title}</h2>
+
+                        <p>{popup.text}</p>
+
+                        <button
+                            className="popup-confirm"
+                            onClick={closePopup}
+                        >
+                            Got it
+                        </button>
+
+                    </div>
+                </div>
+            )}
 
             <h1>Secure Student Management</h1>
 
