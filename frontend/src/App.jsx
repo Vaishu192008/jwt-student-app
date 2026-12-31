@@ -6,6 +6,7 @@ import "./App.css";
 const API = "https://jwt-student-app-72h0.onrender.com/api";
 
 function App() {
+    const [editingId, setEditingId] = useState(null);
     const [username, setUsername] = useState("");
     const [password, setPassword] = useState("");
     const [token, setToken] = useState(
@@ -38,7 +39,6 @@ function App() {
             setToken(receivedToken);
 
             showMessage("Login successful!");
-
             await fetchStudents(receivedToken);
         } catch (error) {
             showMessage(
@@ -70,42 +70,79 @@ function App() {
         }
     };
 
-    // Add student
-    
+    // Load student details for editing
+    const editStudent = (student) => {
+        setEditingId(student.id);
+        setName(student.name);
+        setCourse(student.course);
 
-const addStudent = async (e) => {
-    e.preventDefault();
+        window.scrollTo({
+            top: 0,
+            behavior: "smooth"
+        });
+    };
 
-    try {
-        await axios.post(
-            `${API}/students`,
-            {
-                name: name.trim(),
-                course: course.trim()
-            },
-            {
-                headers: {
-                    Authorization: `Bearer ${token}`
-                }
-            }
-        );
-
+    // Cancel editing
+    const cancelEdit = () => {
+        setEditingId(null);
         setName("");
         setCourse("");
+    };
 
-        await fetchStudents();
+    // Add or update student
+    const addStudent = async (e) => {
+        e.preventDefault();
 
-    } catch (error) {
-        if (error.response?.status === 409) {
-            alert("DUPLICATE RECORD!\nThis student already exists.");
-        } else {
-            alert(
-                error.response?.data?.message ||
-                "Unable to add student."
-            );
+        try {
+            if (editingId !== null) {
+                await axios.put(
+                    `${API}/students/${editingId}`,
+                    {
+                        name: name.trim(),
+                        course: course.trim()
+                    },
+                    {
+                        headers: {
+                            Authorization: `Bearer ${token}`
+                        }
+                    }
+                );
+
+                alert("Student updated successfully!");
+                setEditingId(null);
+
+            } else {
+                await axios.post(
+                    `${API}/students`,
+                    {
+                        name: name.trim(),
+                        course: course.trim()
+                    },
+                    {
+                        headers: {
+                            Authorization: `Bearer ${token}`
+                        }
+                    }
+                );
+            }
+
+            setName("");
+            setCourse("");
+
+            await fetchStudents();
+
+        } catch (error) {
+            if (error.response?.status === 409) {
+                alert("Duplicate record! Student already exists.");
+            } else {
+                alert(
+                    error.response?.data?.message ||
+                    "Unable to save student."
+                );
+            }
         }
-    }
-};
+    };
+
     // Delete student
     const deleteStudent = async (id) => {
         try {
@@ -136,6 +173,7 @@ const addStudent = async (e) => {
         setStudents([]);
         setName("");
         setCourse("");
+        setEditingId(null);
         showMessage("Logged out successfully", "success");
     };
 
@@ -189,7 +227,11 @@ const addStudent = async (e) => {
 
                     <form onSubmit={addStudent} className="add-form">
 
-                        <h3>Add New Student</h3>
+                        <h3>
+                            {editingId !== null
+                                ? "Edit Student"
+                                : "Add New Student"}
+                        </h3>
 
                         <input
                             placeholder="Student Name"
@@ -205,7 +247,20 @@ const addStudent = async (e) => {
                             required
                         />
 
-                        <button type="submit">Add Student</button>
+                        <button type="submit">
+                            {editingId !== null
+                                ? "Update Student"
+                                : "Add Student"}
+                        </button>
+
+                        {editingId !== null && (
+                            <button
+                                type="button"
+                                onClick={cancelEdit}
+                            >
+                                Cancel
+                            </button>
+                        )}
 
                     </form>
 
@@ -229,9 +284,13 @@ const addStudent = async (e) => {
                                     <td>{student.course}</td>
                                     <td>
                                         <button
-                                            onClick={() =>
-                                                deleteStudent(student.id)
-                                            }
+                                            onClick={() => editStudent(student)}
+                                        >
+                                            Edit
+                                        </button>
+
+                                        <button
+                                            onClick={() => deleteStudent(student.id)}
                                         >
                                             Delete
                                         </button>
