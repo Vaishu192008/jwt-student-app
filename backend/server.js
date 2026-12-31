@@ -7,7 +7,10 @@ require("dotenv").config();
 const app = express();
  
 app.use(cors({
-    origin: "http://localhost:5173"
+    origin: [
+        "http://localhost:5173",
+        "https://jwt-student-app-1-8e1m.onrender.com"
+    ]
 }));
 app.use(express.json());
  
